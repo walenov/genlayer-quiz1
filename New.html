@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GenLayer Pro Quiz</title>
+
+<style>
+  :root {
+    --primary: #6d28d9;
+    --primary-hover: #5b21b6;
+    --correct: #22c55e;
+    --wrong: #ef4444;
+    --bg-gradient-1: #0f172a;
+    --bg-gradient-2: #1e1b4b;
+    --card-bg: rgba(30, 41, 59, 0.85);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, var(--bg-gradient-1), var(--bg-gradient-2));
+    color: var(--text-main);
+    overflow-x: hidden;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Dynamic Grid Background */
+  body::before {
+    content: "";
+    position: fixed;
+    width: 200%;
+    height: 200%;
+    background-image: 
+      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+    animation: panBackground 60s linear infinite;
+  }
+
+  @keyframes panBackground {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(-50px, -50px); }
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 90%;
+    max-width: 600px;
+    margin: 40px auto;
+  }
+
+  .card {
+    background: var(--card-bg);
+    padding: 25px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  h1 {
+    text-align: center;
+    color: #a78bfa;
+    text-shadow: 0 2px 10px rgba(167, 139, 250, 0.3);
+    margin-bottom: 30px;
+  }
+
+  .stats-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.1em;
+    font-weight: bold;
+    margin-bottom: 15px;
+  }
+
+  /* Timer Styles */
+  .timer-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,0,0,0.3);
+    padding: 8px 15px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  #timer {
+    font-size: 1.4em;
+    font-weight: 900;
+    color: #38bdf8;
+    transition: color 0.3s;
+  }
+  
+  .timer-warning { color: #facc15 !important; }
+  .timer-danger { color: #ef4444 !important; animation: pulse 1s infinite; }
+
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+
+  button {
+    width: 100%;
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.05);
+    margin-top: 12px;
+    font-size: 1.05em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: #334155;
+    color: white;
+  }
+
+  button:disabled { cursor: not-allowed; opacity: 0.8; }
+
+  .option:hover:not(:disabled) {
+    background: #475569;
+    transform: translateY(-2px);
+  }
+
+  .correct { background: var(--correct) !important; color: white !important; border-color: var(--correct) !important; }
+  .wrong { background: var(--wrong) !important; color: white !important; border-color: var(--wrong) !important; }
+  .correct-answer-reveal { background: #15803d !important; color: white !important; border: 2px dashed #4ade80 !important;}
+
+  .action-btn {
+    background: var(--primary);
+    box-shadow: 0 4px 15px rgba(109, 40, 217, 0.4);
+  }
+  .action-btn:hover { background: var(--primary-hover); }
+
+  .progress {
+    height: 8px;
+    background: rgba(0,0,0,0.4);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #8b5cf6, #38bdf8);
+    transition: width 0.4s ease;
+  }
+
+  #hint {
+    margin-top: 15px;
+    padding: 10px;
+    background: rgba(56, 189, 248, 0.1);
+    border-left: 4px solid #38bdf8;
+    border-radius: 4px;
+    display: none;
+    font-size: 0.9em;
+  }
+
+  .footer {
+    text-align: center;
+    margin-top: 30px;
+    padding-bottom: 20px;
+    color: var(--text-muted);
+    font-size: 0.9em;
+  }
+
+  /* 🎉 Fireworks/Confetti Canvas */
+  #confetti-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+</style>
+</head>
+
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="container">
+  <h1>⚡ GenLayer Pro Quiz</h1>
+
+  <div id="game-ui">
+    <div class="card">
+      <div class="stats-header">
+        <div>Level: <span id="level">1</span>/<span id="total-levels"></span></div>
+        <div class="timer-container">⏱️ <span id="timer">20</span>s</div>
+        <div>XP: <span id="xp">0</span></div>
+      </div>
+      <div class="progress">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 id="question" style="font-size: 1.3em; margin-top: 5px;"></h3>
+      <p id="hint"></p>
+    </div>
+
+    <div id="options"></div>
+
+    <button id="nextBtn" class="action-btn" style="display:none;" onclick="nextLevel()">Next Question ➡️</button>
+  </div>
+
+  <div id="end-screen" class="card" style="display:none; text-align: center;">
+    <h1 style="font-size: 3em; margin: 10px 0;">🎉</h1>
+    <h2>Simulation Complete!</h2>
+    <p style="font-size: 1.2em;">Total XP Earned: <strong id="final-xp" style="color: #38bdf8;">0</strong></p>
+    <button class="action-btn" onclick="restartGame()" style="margin-top: 20px;">🔄 Restart Game</button>
+  </div>
+
+  <div class="footer">Created by: mr_adewalejr</div>
+</div>
+
+<script>
+// --- POOL OF 40 QUESTIONS ---
+const questionPool = [
+  // Original / Core GenLayer
+  {q:"What is GenLayer primarily described as?", o:["Layer 2 scaling","AI-native trust layer","DEX","Meme platform"], a:1, h:"It combines AI with jurisdiction."},
+  {q:"What does crypto refer to?", o:["Physical coins","Digital assets","Fiat","Stocks"], a:1, h:"Secured by cryptography."},
+  {q:"Validators in GenLayer act as?", o:["Miners","A digital court","Oracles","Liquidity Providers"], a:1, h:"They judge subjective outcomes."},
+  {q:"Can GenLayer access live internet data?", o:["True","False","Only on Testnet","Needs external oracles"], a:0, h:"It does not require traditional oracles."},
+  {q:"What is GenLayer's consensus mechanism?", o:["Nakamoto Consensus","Optimistic Democracy","Proof of Stake","PBFT"], a:1, h:"It relies on appeal processes and validator voting."},
+  {q:"GenLayer extends blockchain capabilities with?", o:["Mining rigs","AI contracts","NFT minting","Cross-chain bridges"], a:1, h:"Intelligent Contracts."},
+  {q:"What did Ethereum pioneer?", o:["Bitcoin","Smart contracts","Proof of Work","Centralization"], a:1, h:"Programmable money and logic."},
+  {q:"Intelligent contracts handle?", o:["Static rules","Subjective decisions","Fiat printing","Hardware routing"], a:1, h:"They process real-world, ambiguous logic."},
+  {q:"GenLayer fundamentally processes?", o:["Blocks","Transactions","AI reasoning","Relational Databases"], a:1, h:"It executes LLM-driven logic."},
+  {q:"Do GenLayer validators use LLMs?", o:["Yes, multiple models","No","Only one specific model","Only in testnet"], a:0, h:"They utilize various Large Language Models."},
+  {q:"GenLayer is designed for the?", o:["Banking sector","AI economy","Social media","Retro Gaming"], a:1, h:"The intersection of AI and Web3."},
+  {q:"What syntax do GenLayer Intelligent Contracts typically use?", o:["Solidity","Python","Rust","C++"], a:1, h:"A widely used, readable programming language popular in AI."},
+  {q:"What unique feature does GenLayer have?", o:["Fast transfers","Interpret natural language","Manual approvals","Mobile mining"], a:1, h:"It reads and adapts to text/context."},
+  {q:"GenLayer's consensus is built on a hybrid of?", o:["PoW & PoS","DPoS & AI Validator networks","Central banking","Random selection"], a:1, h:"Delegated Proof of Stake plus AI."},
+  {q:"What major smart contract problem does GenLayer solve?", o:["High Fees","Lack of subjective reasoning","No consensus","On-chain Privacy"], a:1, h:"Allowing contracts to understand the 'gray areas' of real-world data."},
+  {q:"Intelligent Contracts enable?", o:["Static Web Pages","Autonomous AI agents","Pizza delivery","Government voting"], a:1, h:"Self-operating, reasoning digital entities."},
+  {q:"A core principle of crypto is?", o:["Central banking","Decentralization","Gold backing","Physical branches"], a:1, h:"Distributing power and transparency."},
+  {q:"GenLayer is often conceptually referred to as?", o:["The fastest chain","An intelligence layer","A privacy coin","A metaverse game"], a:1, h:"The brain of the internet."},
+  {q:"What is the name of a GenLayer testnet environment?", o:["Goerli","Asimov","Solana Devnet","BSC Testnet"], a:1, h:"Named after a famous sci-fi author."},
+  {q:"What is the ultimate goal of GenLayer?", o:["Replace traditional law","Resolve subjective disputes on-chain","Host meme coins","File storage"], a:1, h:"On-chain AI enforcement and decision making."},
+  
+  // Expanded GenLayer / Advanced Web3 Questions
+  {q:"What does LLM stand for in the context of GenLayer?", o:["Low Level Module","Large Language Model","Logic Layer Mechanism","Local Ledger Mining"], a:1, h:"The AI models that process text and reasoning."},
+  {q:"GenLayer aims to replace traditional Oracles by using?", o:["More Oracles","Native Web Access via AI","Hardware sensors","Manual data entry"], a:1, h:"The AI can fetch and read webpages directly."},
+  {q:"In Optimistic Democracy, what happens if someone disagrees with a contract's outcome?", o:["The contract is deleted","An appeal process is triggered","The network halts","Validators are slashed immediately"], a:1, h:"Disputes go to a higher court of validators."},
+  {q:"What is a 'Leader Validator' in GenLayer?", o:["The only node that mines","The node proposing the initial execution result","The CEO of GenLayer","A smart contract admin"], a:1, h:"They propose the result, which others then verify."},
+  {q:"When you deploy a GenLayer contract, what are you deploying?", o:["An ERC-20 token","An Intelligent Contract","A hardware node","A Bitcoin fork"], a:1, h:"A contract with reasoning capabilities."},
+  {q:"Why is Python chosen for GenLayer contracts?", o:["It's the only language ever invented","It's the standard for AI and data science","It compiles to Solidity","It has no gas fees"], a:1, h:"It bridges Web3 with the massive AI developer ecosystem."},
+  {q:"What does 'Subjectivity' mean in GenLayer?", o:["Personal opinions of the devs","Nuanced, real-world data requiring interpretation","Random number generation","User interface design"], a:1, h:"Things that aren't strictly true/false math."},
+  {q:"Which of these is a valid use case for an Intelligent Contract?", o:["Basic math addition","Judging a hackathon based on a rubric","Storing a single string","Hashing a password"], a:1, h:"Requires reading and evaluating qualitative data."},
+  {q:"What environment executes GenLayer contracts?", o:["EVM","JVM","GenVM (GenLayer Virtual Machine)","WASM"], a:2, h:"The custom execution environment for Intelligent Contracts."},
+  {q:"How does GenLayer achieve decentralization if it uses AI?", o:["One big AI server","Multiple validators running different LLMs","It's not decentralized","By using Bitcoin miners"], a:1, h:"A consensus of diverse intelligence."},
+  {q:"What does 'Deterministic' mean in traditional blockchains?", o:["Unpredictable","Always producing the exact same output from the same input","AI driven","Subjective"], a:1, h:"Math is deterministic. AI is often non-deterministic."},
+  {q:"How does GenLayer handle the non-deterministic nature of AI?", o:["It ignores it","Through Equivalence Principle and Consensus","By running it only once","By disabling AI"], a:1, h:"Validators agree if results are 'equivalent' enough."},
+  {q:"What is a major benefit of building communities (like the Mira fam) in Web3?", o:["Centralized control","Decentralized collaboration and shared growth","Creating physical banks","Selling user data"], a:1, h:"Working together in a decentralized way."},
+  {q:"What does 'Gas' represent in blockchain?", o:["Physical fuel","Computational effort/cost","Token name","Validator ID"], a:1, h:"You pay it to execute code."},
+  {q:"GenLayer Validators must reach a ____ to finalize a transaction.", o:["Deadlock","Consensus","Disagreement","Timeout"], a:1, h:"An agreement among nodes."},
+  {q:"What is a smart contract 'Developer/Builder' responsible for?", o:["Writing and deploying code","Setting token prices","Buying all the tokens","Mining blocks"], a:0, h:"They create the logic."},
+  {q:"If a GenLayer contract needs to know who won a sports game, it will:", o:["Ask Chainlink","Use its LLM to browse the web and read the news","Guess randomly","Wait for the admin to type it"], a:1, h:"Native internet reading."},
+  {q:"What limits the execution time of a GenLayer contract?", o:["Nothing","Gas limits/Execution constraints","The weather","The user's internet speed"], a:1, h:"To prevent infinite loops."},
+  {q:"A Web3 'Ambassador' usually helps with?", o:["Coding the core protocol","Community building and education","Hacking other networks","Regulating crypto laws"], a:1, h:"Spreading awareness and guiding users."},
+  {q:"What is the primary currency concept used to secure a PoS network?", o:["Staking tokens","Burning fiat","Mining with GPUs","Printing paper money"], a:0, h:"Locking up value to prove honesty."}
+];
+
+let gameQuestions = [];
+let current = 0;
+let xp = 0;
+let questionsPerGame = 15; // How many questions to show per run
+let timerInterval;
+let timeLeft = 20;
+let isAnswered = false;
+
+// --- UTILITIES ---
+
+function shuffleArray(array) {
+  let shuffled = array.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+// --- GAME LOGIC ---
+
+function initGame() {
+  gameQuestions = shuffleArray(questionPool).slice(0, questionsPerGame);
+  current = 0;
+  xp = 0;
+  document.getElementById("total-levels").innerText = questionsPerGame;
+  document.getElementById("xp").innerText = xp;
+  document.getElementById("game-ui").style.display = "block";
+  document.getElementById("end-screen").style.display = "none";
+  updateProgress();
+  loadQuestion();
+}
+
+function loadQuestion() {
+  isAnswered = false;
+  let p = gameQuestions[current];
+  
+  document.getElementById("question").innerText = p.q;
+  document.getElementById("level").innerText = current + 1;
+  document.getElementById("hint").style.display = "none";
+  document.getElementById("nextBtn").style.display = "none";
+
+  let html = "";
+  p.o.forEach((opt, i) => {
+    html += `<button class="option" onclick="checkAnswer(${i}, this)">${opt}</button>`;
+  });
+
+  document.getElementById("options").innerHTML = html;
+  
+  startTimer();
+}
+
+function startTimer() {
+  timeLeft = 20;
+  let timerEl = document.getElementById("timer");
+  timerEl.innerText = timeLeft;
+  timerEl.className = ""; // reset color classes
+
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    timerEl.innerText = timeLeft;
+
+    if (timeLeft <= 10 && timeLeft > 5) {
+      timerEl.className = "timer-warning";
+    } else if (timeLeft <= 5) {
+      timerEl.className = "timer-danger";
+    }
+
+    if (timeLeft <= 0) {
+      handleTimeout();
+    }
+  }, 1000);
+}
+
+function handleTimeout() {
+  clearInterval(timerInterval);
+  if (isAnswered) return;
+  isAnswered = true;
+
+  // Penalize XP for timeout
+  xp -= 10;
+  if(xp < 0) xp = 0;
+  document.getElementById("xp").innerText = xp;
+
+  // Disable all buttons and show correct answer
+  let buttons = document.querySelectorAll(".option");
+  let correctIndex = gameQuestions[current].a;
+  
+  buttons.forEach((btn, index) => {
+    btn.disabled = true;
+    if (index === correctIndex) {
+      btn.classList.add("correct-answer-reveal");
+    }
+  });
+
+  document.getElementById("hint").style.display = "block";
+  document.getElementById("hint").innerHTML = "⏰ Time's up! <br>💡 " + gameQuestions[current].h;
+  document.getElementById("nextBtn").style.display = "block";
+}
+
+function checkAnswer(i, btn) {
+  if (isAnswered) return;
+  isAnswered = true;
+  clearInterval(timerInterval);
+
+  let p = gameQuestions[current];
+  let buttons = document.querySelectorAll(".option");
+  
+  // Disable all options
+  buttons.forEach(b => b.disabled = true);
+
+  if (i === p.a) {
+    btn.classList.add("correct");
+    xp += 50;
+    
+    // Bonus XP for answering fast
+    if (timeLeft > 10) xp += 10; 
+
+    document.getElementById("xp").innerText = xp;
+    document.getElementById("hint").style.display = "block";
+    document.getElementById("hint").innerText = "✅ Correct! 💡 " + p.h;
+    
+    fireConfetti();
+  } else {
+    btn.classList.add("wrong");
+    buttons[p.a].classList.add("correct-answer-reveal"); // Show the right one
+    xp -= 5;
+    if (xp < 0) xp = 0;
+    document.getElementById("xp").innerText = xp;
+    
+    document.getElementById("hint").style.display = "block";
+    document.getElementById("hint").innerText = "❌ Incorrect. 💡 " + p.h;
+  }
+
+  document.getElementById("nextBtn").style.display = "block";
+}
+
+function nextLevel() {
+  current++;
+  if (current >= gameQuestions.length) {
+    endGame();
+    return;
+  }
+  updateProgress();
+  loadQuestion();
+}
+
+function updateProgress() {
+  let percent = (current / questionsPerGame) * 100;
+  document.getElementById("progressBar").style.width = percent + "%";
+}
+
+function endGame() {
+  document.getElementById("game-ui").style.display = "none";
+  document.getElementById("end-screen").style.display = "block";
+  document.getElementById("final-xp").innerText = xp;
+  fireConfetti(true); // Big finale confetti
+}
+
+function restartGame() {
+  initGame();
+}
+
+// --- PRO FIREWORKS / CONFETTI SYSTEM ---
+
+const canvas = document.getElementById('confetti-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function fireConfetti(isFinale = false) {
+  const colors = ['#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#0ea5e9'];
+  const particleCount = isFinale ? 250 : 80;
+  
+  for (let i = 0; i < particleCount; i++) {
+    particles.push({
+      x: canvas.width / 2, // Shoot from bottom center
+      y: canvas.height + 10,
+      r: Math.random() * 6 + 2, // Size
+      dx: Math.random() * 20 - 10, // Velocity X
+      dy: Math.random() * -15 - 5, // Velocity Y (upwards)
+      color: colors[Math.floor(Math.random() * colors.length)],
+      tilt: Math.floor(Math.random() * 10) - 10,
+      tiltAngleInc: (Math.random() * 0.07) + 0.05,
+      tiltAngle: 0,
+      gravity: 0.4 + Math.random() * 0.2, // Fall speed
+      life: 255 // Opacity
+    });
+  }
+  
+  if (particles.length === particleCount) {
+    requestAnimationFrame(renderConfetti);
+  }
+}
+
+function renderConfetti() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  let activeParticles = false;
+
+  for (let i = 0; i < particles.length; i++) {
+    let p = particles[i];
+    if (p.life > 0 && p.y < canvas.height + 50) {
+      activeParticles = true;
+      p.tiltAngle += p.tiltAngleInc;
+      p.dy += p.gravity;
+      p.x += p.dx;
+      p.y += p.dy;
+      p.life -= 1.5;
+
+      ctx.beginPath();
+      ctx.lineWidth = p.r;
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life / 255);
+      ctx.moveTo(p.x + p.tilt + p.r, p.y);
+      ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r);
+      ctx.stroke();
+    }
+  }
+
+  if (activeParticles) {
+    requestAnimationFrame(renderConfetti);
+  } else {
+    particles = [];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+// Start Game on Load
+initGame();
+</script>
+
+</body>
+</html>
